@@ -612,3 +612,28 @@ func TestAGrandHouseTakesMoreAndLonger(t *testing.T) {
 		}
 	}
 }
+
+// A lot that is over no longer holds the floor (v1.41). It stays `active`
+// until the settlement sweep strikes it, and that sweep is behind the GM's
+// `auction_settlement` switch: with it off, or the tick stopped, six finished
+// lots kept a local floor shut and no action a player could take cleared them.
+func TestALotThatIsOverNoLongerHoldsTheFloor(t *testing.T) {
+	path := setupAuctionSizeDB(t)
+	world := batch4WorldPath(t)
+	for i := 0; i < 6; i++ {
+		if err := sellOneLot(t, path, world, 60); err != nil {
+			t.Fatalf("lot %d refused on a local floor: %v", i+1, err)
+		}
+	}
+	if err := sellOneLot(t, path, world, 60); err == nil {
+		t.Fatal("a seventh lot was listed on a floor of six open lots")
+	}
+	// Every lot runs out and nothing has settled them: the sweep is off.
+	batch4Exec(t, path, "UPDATE auctions SET ends_at=?", nowSeconds()-1)
+	if got := escrowScalar(t, path, "SELECT COUNT(*) FROM auctions WHERE active=1"); got != 6 {
+		t.Fatalf("the fixture settled its own lots: active=%d, want the six unsettled", got)
+	}
+	if err := sellOneLot(t, path, world, 60); err != nil {
+		t.Fatalf("six lots that are over still held the floor shut: %v", err)
+	}
+}

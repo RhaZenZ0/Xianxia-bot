@@ -60,6 +60,28 @@ func characterLocationPower(conn *storage.Conn, userID int64) (map[string]any, e
 	return row, nil
 }
 
+// OpenLotsOnFloorTx counts the lots a house's floor is still holding: listed
+// and not yet past their end. Both doors that fill a floor ask it - a
+// player's `auction.sell` and the world's own consignments - so the cap is
+// one statement.
+//
+// It counted every `active=1` row until v1.41, and a lot stays active after
+// its end until the settlement sweep strikes it. That sweep is behind the
+// GM's `auction_settlement` switch, so with it off - or the tick stopped -
+// six finished lots held a local floor shut and no player action could clear
+// them: state a player sits behind, settled only by a flag-gated sweep
+// (rc.56). A lot that is over holds nobody's place.
+func OpenLotsOnFloorTx(conn *storage.Conn, houseID string, now float64) (int64, error) {
+	res, err := conn.Execute(`SELECT COUNT(*) FROM auctions WHERE house_id=? AND active=1 AND ends_at>?`, []any{houseID, now})
+	if err != nil {
+		return 0, err
+	}
+	if len(res.Rows) == 0 || len(res.Rows[0]) == 0 {
+		return 0, nil
+	}
+	return i64(res.Rows[0][0]), nil
+}
+
 func catalogHouseAt(catalog worlddata.Catalog, location string) (string, worlddata.AuctionHouse, bool) {
 	for key, house := range catalog.AuctionHouses {
 		if house.Location == location {
@@ -258,11 +280,11 @@ func auctionSellAction(conn *storage.Conn, catalog worlddata.Catalog, userID int
 	// many lots at once, and none for longer than the house's limit. Both
 	// come from content; a house without them is uncapped.
 	if house.MaxActiveLots > 0 {
-		open, err := conn.Execute(`SELECT COUNT(*) AS n FROM auctions WHERE house_id=? AND active=1`, []any{houseID})
+		open, err := OpenLotsOnFloorTx(conn, houseID, nowSeconds())
 		if err != nil {
 			return authoritativeMutation{}, err
 		}
-		if row := firstRowMap(open); row != nil && i64(row["n"]) >= house.MaxActiveLots {
+		if open >= house.MaxActiveLots {
 			return authoritativeMutation{}, fmt.Errorf("%s holds at most %d lots at once and its floor is full; wait for a lot to close or list at a larger house", house.Name, house.MaxActiveLots)
 		}
 	}
