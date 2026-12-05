@@ -80,10 +80,15 @@ class NobodyAsksOneNPCAtATime(unittest.TestCase):
         )
 
     def test_the_surfaces_use_the_one_resolver(self):
+        # `_who_is_here` is `npcs_present` for a character's own place, wrapped
+        # so a failed lookup costs a line rather than a card (v1.0.10); City ->
+        # Look asks it since v1.41, and `BothHeadersAskTheOneResolver` holds it
+        # to asking `npcs_present`. Either is the one resolver.
         for relative in ("bot/commands/scene.py", "bot/commands/sense.py", "bot/commands/exploration.py"):
             source = (APP / relative).read_text(encoding="utf-8")
             with self.subTest(module=relative):
-                self.assertIn("npcs_present(", source)
+                self.assertTrue("npcs_present(" in source or "_who_is_here(" in source,
+                                f"{relative} draws who is here without the one resolver")
 
 
 class TheResolverAgreesWithTheSingleLookup(unittest.TestCase):

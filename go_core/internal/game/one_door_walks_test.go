@@ -93,25 +93,6 @@ func stringLiterals(fn *ast.FuncDecl) []string {
 	return out
 }
 
-// callsNamed says whether a function body calls one of the named functions
-// by bare identifier (the one-door functions are package-local).
-func callsNamed(fn *ast.FuncDecl, names ...string) bool {
-	found := false
-	ast.Inspect(fn.Body, func(n ast.Node) bool {
-		if call, ok := n.(*ast.CallExpr); ok {
-			if id, ok := call.Fun.(*ast.Ident); ok {
-				for _, name := range names {
-					if id.Name == name {
-						found = true
-					}
-				}
-			}
-		}
-		return true
-	})
-	return found
-}
-
 // oneDoorWalk is the shape all three gates share: `writes` says whether a
 // function writes the value, `door` is the function that may, `allowed` names
 // the others with the reason each may, and the walk fails a writer outside
