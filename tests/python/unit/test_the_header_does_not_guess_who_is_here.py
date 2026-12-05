@@ -137,6 +137,20 @@ class BothHeadersAskTheOneResolver(unittest.TestCase):
             "unavailable lookup would cost the whole panel rather than one line of it",
         )
 
+    def test_the_look_card_asks_the_same_resolver(self):
+        """City → Look prints a Here line of its own, twice (a road site, a city).
+
+        It called `npcs_present` directly until v1.41, so a lookup that raised
+        cost the whole Look card where the two headers above lose one line.
+        """
+        exploration = (BOT / "commands" / "exploration.py").read_text(encoding="utf-8")
+        node = _function(exploration, "city_look")
+        called = {n.func.id for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        self.assertIn("_who_is_here", called, "the Look card no longer asks the resolver that never raises")
+        self.assertNotIn("npcs_present", called, (
+            "the Look card asks npcs_present directly, so one failed lookup costs the whole card "
+            "rather than its Here line"))
+
     def test_every_here_line_hands_the_people_over(self):
         for label, source, function in (
             ("the hub panel header", SURFACE, "_here_field"),

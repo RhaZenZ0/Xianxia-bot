@@ -38,7 +38,8 @@ from ..discovery import (
 )
 from ..formatting import human_duration, roll_line
 from ..hubs import register_hub_option_hint, HubDynamicOption, panel_timeout, register_hub_option_provider
-from ..locations import _city_parts, _known_locations, _known_private_parts, access_realm_index, destination_groups, destinations_of_kind, door_allows, npcs_present
+from ..locations import _city_parts, _known_locations, _known_private_parts, access_realm_index, destination_groups, destinations_of_kind, door_allows
+from ..status_cards import _who_is_here
 from ..registry import ACTIONS, VIEW_RESTORERS, registered_group_command, registered_root_command
 from ..runtime import (
     DB,
@@ -1740,7 +1741,10 @@ async def city_look(interaction: discord.Interaction) -> None:
     here_data = WORLD.locations.get(here) or {}
     if here_data.get("road_site"):
         leg = [str(x) for x in list(here_data.get("road_leg") or [])]
-        people = await npcs_present(here)
+        # The Here line is drawn beside everything else on the card, so it asks
+        # the resolver that never raises (v1.0.10): a lookup that failed used
+        # to cost the whole Look card rather than this one line (v1.41).
+        people = await _who_is_here(c)
         lines = [f"🛤️ **{here}** — {ROAD_SITE_LABEL.get(str(here_data.get('road_site')), 'a place')} on the {' – '.join(leg)} road.", str(here_data.get("description") or "")]
         lines.append(f"**Here:** {', '.join(people[:12]) if people else 'nobody of note at the moment'}.")
         lines.append(_road_site_line(str(here_data.get("road_site")), here, leg).strip())
@@ -1758,7 +1762,7 @@ async def city_look(interaction: discord.Interaction) -> None:
     if districts:
         lines.append("**Districts:** " + ", ".join(districts))
     lines.extend(await _seat_lines(city, known))
-    people = await npcs_present(here)
+    people = await _who_is_here(c)
     if people:
         lines.append(f"**Here:** {', '.join(people[:12])}" + (" …" if len(people) > 12 else ""))
     else:
