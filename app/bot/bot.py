@@ -24,6 +24,7 @@ from ..ops.http_limits import HeaderLimits
 from ..ops.release_channel import announcement, api_url, newer_than_installed, newest_for_channel, parse_releases, read_release_check
 from ..ai.narrator import canonical_location_reply, is_current_location_question
 from ..rules.npc_memory import classify_memory, exchange_memory_summary, public_mood_hint
+from ..rules.realm_hubs import city_of_place
 from ..version import INSTALLED_VERSION, RELEASE_VERSION
 from .admin.channel_messages import XianxiaInfoView
 from .admin.release_notes import announce_release_if_new
@@ -970,7 +971,12 @@ class XianxiaBot(commands.Bot):
             await _sync_realm_presence_roles(message.guild, message.author, character)
         except Exception:
             log.exception("Realm presence role synchronization failed")
-        if hub_record and str(character.get("location", "")) != str(hub_record.get("location", "")):
+        # A capital's gate, district, shop or auction hall is that capital
+        # (v1.0.9): the presence role above resolves the city and lets the
+        # cultivator see this channel, so the line they type here asks the
+        # same question. It compared the raw place until v1.41 and refused
+        # somebody standing at the capital's South Gate in its own channel.
+        if hub_record and city_of_place(character.get("location", ""), WORLD.locations) != str(hub_record.get("location", "")):
             if typed is not None or mentioned or shorthand is not None:
                 await message.reply(
                     f"🏙️ This channel represents **{hub_record['location']}** in **{hub_record['world_name']}**. "
