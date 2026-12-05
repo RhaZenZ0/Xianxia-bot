@@ -594,7 +594,11 @@ func travelStatusQuery(conn *storage.Conn, userID int64) (map[string]any, error)
 	}
 	var state roadTransitState
 	if err := json.Unmarshal([]byte(fmt.Sprint(res.Rows[0][0])), &state); err != nil {
-		return nil, fmt.Errorf("invalid road transit state: %w", err)
+		// An unreadable journey is no journey (see ensureRoadTransitReadyTx).
+		if _, err := conn.Execute(`DELETE FROM world_state WHERE key=?`, []any{roadTransitStateKey(userID)}); err != nil {
+			return nil, err
+		}
+		return map[string]any{"traveling": false}, nil
 	}
 	if gameMinute >= state.ArrivalGameMinute {
 		if _, err := conn.Execute(`DELETE FROM world_state WHERE key=?`, []any{roadTransitStateKey(userID)}); err != nil {
@@ -636,7 +640,14 @@ func ensureRoadTransitReadyTx(conn *storage.Conn, userID, gameMinute int64) erro
 	}
 	var state roadTransitState
 	if err := json.Unmarshal([]byte(fmt.Sprint(res.Rows[0][0])), &state); err != nil {
-		return fmt.Errorf("invalid road transit state: %w", err)
+		// An unreadable journey is no journey. This gate runs before every
+		// mutation a player makes, so answering an error here refused all of
+		// them for good - the reset that would have cleared the row included,
+		// with no way out but a GM's erasure. A lock on state only an action
+		// can clear fails towards play (rc.41, rc.56): the row goes and the
+		// action proceeds from wherever the character stands.
+		_, err := conn.Execute(`DELETE FROM world_state WHERE key=?`, []any{roadTransitStateKey(userID)})
+		return err
 	}
 	if gameMinute >= state.ArrivalGameMinute {
 		_, err := conn.Execute(`DELETE FROM world_state WHERE key=?`, []any{roadTransitStateKey(userID)})

@@ -253,5 +253,71 @@ class DeletingAThreadNeverCostsTheReset(unittest.TestCase):
         )
 
 
+GO_WIPING = PROJECT_ROOT / "go_core" / "internal" / "game" / "person_wiping_operations_test.go"
+
+
+def engine_wiping_operations(source: str) -> set[str]:
+    """The `personWipingOperations` literal, read off the Go test that derives
+    it from the engine's dispatch (TestEveryOperationThatWipesAPersonIsNamed)."""
+    start = source.index("var personWipingOperations = []string{")
+    body = source[start:source.index("}", start)]
+    return {line.strip().strip(",").strip('"') for line in body.splitlines()[1:] if line.strip().startswith('"')}
+
+
+def operation_handlers(trees: dict[str, ast.AST], operations: set[str]) -> set[tuple[str, str, str]]:
+    """(operation, file, function) for every function under app/ that passes one
+    of the operations as a call argument - the call that sends it to the engine."""
+    found = set()
+    for path, tree in trees.items():
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Call):
+                    for arg in [*node.args, *(kw.value for kw in node.keywords)]:
+                        if isinstance(arg, ast.Constant) and arg.value in operations:
+                            found.add((arg.value, path, fn.name))
+    return found
+
+
+class EveryWipingOperationIsALever(unittest.TestCase):
+    """The lever list held to the engine and to the bot, both by reading (v1.41).
+
+    `LEVERS` above was written by hand: the rebirth joined it in v1.37.0, two
+    releases after it began wiping the rows that name a player's threads,
+    because nothing said it had to. The engine now derives the operations
+    that wipe a person's rows from its own dispatch and keeps them in one Go
+    literal; this reads that literal, finds every function under app/ that
+    sends one of them, and holds the two to `LEVERS` - so the ordering checks
+    above run over every way the bot can wipe a person, not over a list."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.operations = engine_wiping_operations(GO_WIPING.read_text(encoding="utf-8"))
+        cls.trees = {
+            str(path.relative_to(PROJECT_ROOT)): ast.parse(path.read_text(encoding="utf-8"))
+            for path in sorted(APP.rglob("*.py"))
+        }
+        cls.handlers = operation_handlers(cls.trees, cls.operations)
+
+    def test_the_readers_work(self):
+        self.assertIn("character.reset", self.operations, "the Go literal read empty; the reader is broken, not the tree")
+        planted = {"app/bot/x.py": ast.parse("async def wipe(engine, uid):\n    await engine.action('character.reset', uid, {})\n")}
+        self.assertEqual(operation_handlers(planted, {"character.reset"}), {("character.reset", "app/bot/x.py", "wipe")})
+
+    def test_every_operation_the_engine_wipes_with_is_a_lever(self):
+        self.assertEqual(self.operations, {op for op, _source, _handler in LEVERS}, (
+            "the engine's person-wiping operations and LEVERS disagree: a lever missing here deletes "
+            "the rows that name a player's threads without collecting them first"))
+
+    def test_every_function_that_sends_one_is_a_lever(self):
+        levers = {(op, handler) for op, _source, handler in LEVERS}
+        sent = {(op, handler) for op, _path, handler in self.handlers}
+        self.assertEqual(sent - levers, set(), (
+            "these functions send a person-wiping operation to the engine and are not in LEVERS, so "
+            "nothing holds them to collecting the player's threads first"))
+        self.assertEqual(levers - sent, set(), "LEVERS names a handler that no longer sends its operation")
+
+
 if __name__ == "__main__":
     unittest.main()

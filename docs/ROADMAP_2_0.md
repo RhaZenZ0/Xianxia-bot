@@ -156,6 +156,19 @@ of the tree - stays `prose` with that reason.
 **Gate:** no `prose` row in `docs/GATES.md` names a class, held by the ledger test; each new gate
 drilled, with the drill's sentence recorded in its row.
 
+*Built after v1.39.3, on the branch that ships as the next minor, nine rows moved from instance to
+class. The walks found more than gaps in gates. In the simulation, four capped walks in name order
+did not turn (who goes missing, who begins courting, who leaves a crumbling sect, and childbirth,
+which turned its roster only after a `LIMIT 150` had cut it). Six orphans at the head of the
+coming-of-age window stopped everyone born after them for good. A clan relation with no opening
+score ended the tick every time it was reached. In the engine, an unreadable journey row refused
+every action a player took, the reset included, and an auction floor counted finished lots that only
+the switchable settlement sweep strikes. In the bot, the realm-capital channel refused a line typed
+at the capital's own gate, an event scene hid a territory war from the city's districts, and City →
+Look lost its whole card to one failed lookup. All are fixed and held. Two rows stay instance-held
+by choice, each with its reason in the ledger: the locks, because telling a lock from a rule means
+reading intent, and every exact place comparison, because most are meant.*
+
 ### v1.42 — Hardened III: the engine's SQL door
 
 The 1.0 roadmap declined a second engine credential and named the cheap middle: refuse *writable*
@@ -311,7 +324,7 @@ v0.28.0.
 | Milestone | Release | Status |
 |---|---|---|
 | v1.40 Gate ledger | the next minor after v1.39.0 | built; gate: `tests/python/contracts/test_gate_ledger.py`; four gate gaps it found fixed with it |
-| v1.41 Doors by a walk | — | open; the list is the ledger's instance-only rows |
+| v1.41 Doors by a walk | the next minor after v1.39.3 | built; nine ledger rows read their class, and the faults the walks found fixed with them |
 | v1.42 Hardened III | — | open |
 | v1.43 A world at age | — | open |
 | v1.44 Content remainder | — | open; waits for the live pass |

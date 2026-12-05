@@ -334,7 +334,7 @@ class TheDoorsAskWhatThePlayerKnows(unittest.TestCase):
         with patch.object(ex.DB, "get_character", get_character), patch.object(ex.DB, "get_discovered_locations", discovered), \
                 patch.object(ex.DB, "get_territory", none), patch.object(ex.DB, "get_sect_relations", nobody), \
                 patch.object(ex.DB, "get_territory_wars", nobody), patch.object(ex, "require_character", require), \
-                patch.object(ex, "npcs_present", nobody), patch.object(ex, "SIM", Sim()), patch.object(ex, "CityLookView", Seen):
+                patch.object(ex, "_who_is_here", nobody), patch.object(ex, "SIM", Sim()), patch.object(ex, "CityLookView", Seen):
             interaction = _Interaction()
             result = asyncio.run(door(ex, interaction))
         return gate, shown, result, interaction

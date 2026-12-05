@@ -341,3 +341,37 @@ func TestAConsignmentNamesTheNPCAndNoCharacter(t *testing.T) {
 		t.Fatalf("i64(NULL) must be 0 so the `seller > 0` guard takes the NPC path, got %v", i64(seller))
 	}
 }
+
+// The world's own consignments are held to the same count a player's listing
+// is (game.OpenLotsOnFloorTx, v1.41): a floor whose six lots are all past
+// their end and not yet settled has room.
+func TestAFloorOfFinishedLotsTakesAConsignment(t *testing.T) {
+	defer everyFinderFinds()()
+	path := findsDB(t)
+	r := findsRunner()
+	delete(r.World.Items, "ghost_sutra")
+	conn, err := storage.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Execute(`INSERT INTO characters(user_id) VALUES(42)`, nil); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 6; i++ {
+		// ends_at=1: over long ago, and still active because nothing settled it.
+		if _, err := conn.Execute(`INSERT INTO auctions(house_id,seller_user_id,item_id,currency_id,starting_bid,active,created_at,ends_at) VALUES('golden_pavilion',42,'sword_tablet','low_spirit_stone',10,1,0,1)`, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := conn.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	conn.Close()
+	for i := 0; i < 30; i++ {
+		addFinder(t, path, fmt.Sprintf("Robber %02d", i), "Greenriver Town", "grave-robber", 0)
+	}
+	runFinds(t, path, r, 1, 1440)
+	if n := i64(simScalar(t, path, `SELECT COUNT(*) FROM auctions`)); n <= 6 {
+		t.Fatalf("six finished lots held the floor shut against the world's own finds: %d lots", n)
+	}
+}

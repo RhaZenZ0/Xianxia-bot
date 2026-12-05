@@ -26,6 +26,7 @@ from ..cards import Card, CardView, fold_content
 from ..character_state import announce_quest_progress, record_quest_progress
 from ..channels import _event_archive_minutes, _report_game_ui_error, _resolve_text_channel, event_scene_parent, world_event_channel
 from ..registry import EVENT_HANDLERS, VIEW_RESTORERS
+from ...rules.realm_hubs import city_of_place
 from ..runtime import DB, ENGINE, SETTINGS, WORLD, _explain_engine_error, character_location_display, current_world_time, log, reply_long
 from ..services import COMBAT, SIM
 
@@ -537,7 +538,10 @@ class EventSceneView(CardView):
         location=str(c.get("location") or ""); systems:list[tuple[str,str,str]]=[("scene","Scene Status","🎭"),("civilization","Regional State","🏙️")]
         if await DB.get_active_battle(interaction.user.id): systems.append(("battle","Active Battle","⚔️"))
         if any(e.get("event_type")=="secret_realm" for e in await DB.get_active_world_events(location)) or (await DB.get_secret_realm_run(interaction.user.id) or {}).get("active"): systems.append(("secret","Secret Realm","🌀"))
-        wars=[w for w in await DB.get_territory_wars(active_only=True) if str(w.get("territory_key") or "")==location]
+        # A territory is a whole city (v1.33.0), so a war is shown in any of its
+        # districts and at its gates, not only at its centre (v1.41).
+        city=city_of_place(location, WORLD.locations)
+        wars=[w for w in await DB.get_territory_wars(active_only=True) if str(w.get("territory_key") or "")==city]
         if wars: systems.append(("war","Territory War","🏯"))
         if WORLD.auction_house_at(location): systems.append(("auction","Auction House","🏮"))
         party=await DB.get_party(interaction.user.id)

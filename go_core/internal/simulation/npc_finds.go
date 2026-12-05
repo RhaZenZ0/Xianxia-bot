@@ -180,11 +180,13 @@ func (r *Runner) consignToNearestHouse(conn *storage.Conn, npcName, where, itemI
 		return false, nil
 	}
 	if house.MaxActiveLots > 0 {
-		countRes, err := conn.Execute(`SELECT COUNT(*) FROM auctions WHERE house_id=? AND active=1`, []any{houseID})
+		// The floor's own count, the one a player's listing is held to: a lot
+		// past its end holds nobody's place (game.OpenLotsOnFloorTx, v1.41).
+		open, err := game.OpenLotsOnFloorTx(conn, houseID, nowFloat())
 		if err != nil {
 			return false, err
 		}
-		if len(countRes.Rows) > 0 && i64(countRes.Rows[0][0]) >= house.MaxActiveLots {
+		if open >= house.MaxActiveLots {
 			return false, nil
 		}
 	}
